@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
@@ -10,7 +11,13 @@ const configuredUrl =
   process.env.EXPO_PUBLIC_GATEWAY_URL ||
   `http://127.0.0.1:${process.env.PORT || 8787}`;
 const gatewayUrl = new URL(configuredUrl);
-const local = ["localhost", "127.0.0.1"].includes(gatewayUrl.hostname);
+const localHosts = new Set(["localhost", "127.0.0.1", "::1"]);
+for (const entries of Object.values(os.networkInterfaces())) {
+  for (const entry of entries || []) {
+    if (entry.address) localHosts.add(entry.address);
+  }
+}
+const local = localHosts.has(gatewayUrl.hostname.replace(/^\[|\]$/g, ""));
 const probeUrl = new URL("/auth/v1/user", gatewayUrl);
 const logPath = path.join(root, "build", "gateway-background.log");
 
@@ -25,7 +32,8 @@ async function probe() {
       `Gateway at ${gatewayUrl.origin} returned HTTP ${response.status}.`,
     );
   } catch (error) {
-    if (local && error instanceof TypeError) return false;
+    if (local && (error instanceof TypeError || error?.name === "TimeoutError"))
+      return false;
     throw error;
   }
 }

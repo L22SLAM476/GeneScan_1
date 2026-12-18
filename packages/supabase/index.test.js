@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolveMobileGatewayUrl } from "./index.js";
+import {
+  formatGatewayError,
+  resolveMobileGatewayUrl,
+  resolveWebGatewayUrl,
+} from "./index.js";
 
 test("mobile gateway uses the Metro host for physical devices", () => {
   assert.equal(
@@ -29,4 +33,33 @@ test("explicit gateway URLs are preserved", () => {
     ),
     "https://gateway.example.test",
   );
+});
+
+test("web gateway matches the active browser host for local URLs", () => {
+  assert.equal(
+    resolveWebGatewayUrl("http://localhost:8787", "http://10.50.46.70:5173"),
+    "http://10.50.46.70:8787/",
+  );
+  assert.equal(
+    resolveWebGatewayUrl("http://localhost:8787", "http://127.0.0.1:5173"),
+    "http://127.0.0.1:8787/",
+  );
+  assert.equal(
+    resolveWebGatewayUrl(
+      "https://gateway.example.test",
+      "http://10.50.46.70:5173",
+    ),
+    "https://gateway.example.test",
+  );
+});
+
+test("formatGatewayError normalizes web and mobile network failures", () => {
+  const expected =
+    "Cannot reach the GeneScan gateway. Start it with npm run gateway and set EXPO_PUBLIC_GATEWAY_URL to a reachable gateway address.";
+  assert.equal(formatGatewayError(new TypeError("Failed to fetch")), expected);
+  assert.equal(
+    formatGatewayError(new TypeError("Network request failed")),
+    expected,
+  );
+  assert.equal(formatGatewayError(new Error("Invalid login")), "Invalid login");
 });

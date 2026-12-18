@@ -1,4 +1,5 @@
 import http from "node:http";
+import os from "node:os";
 import { pathToFileURL } from "node:url";
 import WebSocket, { WebSocketServer } from "ws";
 const post = new Set([
@@ -253,9 +254,55 @@ export function createGateway({ upstream, key, origin }) {
   });
   return server;
 }
-if (import.meta.url === pathToFileURL(process.argv[1]).href)
+export function expandLocalDevOrigins(
+  origin,
+  gatewayPort,
+  interfaces = os.networkInterfaces(),
+) {
+  if (!origin) return origin;
+  const origins = new Set(
+    origin
+      .split(",")
+      .map((value) => value.trim())
+      .filter(Boolean),
+  );
+  const localPorts = new Set();
+  for (const item of origins) {
+    try {
+      const parsed = new URL(item);
+      if (
+        parsed.protocol === "http:" &&
+        ["localhost", "127.0.0.1"].includes(parsed.hostname) &&
+        parsed.port
+      ) {
+        localPorts.add(parsed.port);
+      }
+    } catch {
+      // Ignore malformed entries here; createGateway validates the final list.
+    }
+  }
+  if (!localPorts.size) return origin;
+  if (gatewayPort) localPorts.add(String(gatewayPort));
+  const localHosts = new Set(["localhost", "127.0.0.1"]);
+  for (const entries of Object.values(interfaces || {})) {
+    for (const entry of entries || []) {
+      if (entry?.family === "IPv4" && !entry.internal && entry.address) {
+        localHosts.add(entry.address);
+      }
+    }
+  }
+  for (const host of localHosts) {
+    for (const port of localPorts) {
+      origins.add(`http://${host}:${port}`);
+    }
+  }
+  return [...origins].join(",");
+}
+
+const gatewayPort = Number(process.env.PORT || 8787);
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
   createGateway({
     upstream: process.env.SUPABASE_URL,
     key: process.env.SUPABASE_PUBLISHABLE_KEY,
-    origin: process.env.WEB_ORIGIN,
-  }).listen(Number(process.env.PORT || 8787), "0.0.0.0");
+    origin: expandLocalDevOrigins(process.env.WEB_ORIGIN, gatewayPort),
+  }).listen(gatewayPort, "0.0.0.0");

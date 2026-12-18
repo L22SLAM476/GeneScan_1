@@ -18,7 +18,7 @@ export function client(url, options) {
   });
 }
 
-export function resolveMobileGatewayUrl(url, scriptUrl, platform) {
+function resolveLocalGatewayHostname(url, sourceUrl, fallbackHost) {
   if (!url) return null;
   let gateway;
   try {
@@ -28,17 +28,41 @@ export function resolveMobileGatewayUrl(url, scriptUrl, platform) {
   }
   if (!["localhost", "127.0.0.1"].includes(gateway.hostname)) return url;
   let host;
-  if (scriptUrl) {
+  if (sourceUrl) {
     try {
-      host = new URL(scriptUrl).hostname;
+      host = new URL(sourceUrl).hostname;
     } catch {
       host = null;
     }
   }
-  if (!host && platform === "android") host = "10.0.2.2";
+  if (!host && fallbackHost) host = fallbackHost;
   if (!host) return gateway.toString();
   gateway.hostname = host;
   return gateway.toString();
+}
+
+export function resolveMobileGatewayUrl(url, scriptUrl, platform) {
+  return resolveLocalGatewayHostname(
+    url,
+    scriptUrl,
+    platform === "android" ? "10.0.2.2" : null,
+  );
+}
+
+export function resolveWebGatewayUrl(url, pageOrigin) {
+  return resolveLocalGatewayHostname(url, pageOrigin, null);
+}
+
+export function formatGatewayError(error) {
+  const message = error?.message || "";
+  if (
+    message === "Failed to fetch" ||
+    message === "Network request failed" ||
+    message.startsWith("NetworkError when attempting to fetch resource")
+  ) {
+    return "Cannot reach the GeneScan gateway. Start it with npm run gateway and set EXPO_PUBLIC_GATEWAY_URL to a reachable gateway address.";
+  }
+  return message || "Operation failed.";
 }
 const pendingArchives = new WeakMap();
 

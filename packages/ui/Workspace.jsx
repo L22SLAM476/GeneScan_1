@@ -16,7 +16,12 @@ import {
   baseColors,
   example,
 } from "./WorkspaceHeader.jsx";
-import { history, loadSequence, save } from "../supabase/index.js";
+import {
+  formatGatewayError,
+  history,
+  loadSequence,
+  save,
+} from "../supabase/index.js";
 const ink = "#203a30",
   green = "#285e42",
   muted = "#56695e",
@@ -194,7 +199,7 @@ export default function Workspace({
           }
         })
         .catch((e) => {
-          if (alive) M(e.message);
+          if (alive) M(formatGatewayError(e));
         });
     }
     return () => {
@@ -216,11 +221,7 @@ export default function Workspace({
     try {
       await fn();
     } catch (e) {
-      M(
-        e.message === "Failed to fetch"
-          ? "Cannot reach the GeneScan gateway. Start it with npm run gateway and set EXPO_PUBLIC_GATEWAY_URL to a reachable gateway address."
-          : e.message || "Operation failed.",
-      );
+      M(formatGatewayError(e));
     } finally {
       L(false);
     }

@@ -4,13 +4,19 @@ import { BrowserRouter, useLocation, useNavigate } from "react-router-dom";
 import { analyze, validateFile } from "../../packages/shared/index.js";
 import {
   client,
+  formatGatewayError,
   history,
   loadSequence,
+  resolveWebGatewayUrl,
   save,
 } from "../../packages/supabase/index.js";
 import "./styles.css";
 
-const db = client(import.meta.env.EXPO_PUBLIC_GATEWAY_URL);
+const gatewayUrl = resolveWebGatewayUrl(
+  import.meta.env.EXPO_PUBLIC_GATEWAY_URL,
+  typeof window !== "undefined" ? window.location.origin : null,
+);
+const db = client(gatewayUrl);
 const example = "ACGTTGCAAGTCCGATGGCATTCG";
 const baseColors = {
   A: "#a8dc79",
@@ -231,7 +237,7 @@ function Workspace() {
           }
         })
         .catch((error) => {
-          if (active) setMessage(error.message);
+          if (active) setMessage(formatGatewayError(error));
         });
     }
     return () => {
@@ -270,11 +276,7 @@ function Workspace() {
     try {
       await operation();
     } catch (error) {
-      setMessage(
-        error.message === "Failed to fetch"
-          ? "Cannot reach the GeneScan gateway. Start it with npm run gateway and set EXPO_PUBLIC_GATEWAY_URL to a reachable gateway address."
-          : error.message || "Operation failed.",
-      );
+      setMessage(formatGatewayError(error));
     } finally {
       setBusy(false);
     }
@@ -735,7 +737,7 @@ function Workspace() {
 
 function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL}>
       <Workspace />
     </BrowserRouter>
   );

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import test from "node:test";
 import WebSocket, { WebSocketServer } from "ws";
-import { createGateway } from "./server.js";
+import { createGateway, expandLocalDevOrigins } from "./server.js";
 
 const allowedOrigin = "https://app.example.test";
 const publishableKey = "server-publishable-key";
@@ -151,4 +151,22 @@ test("Realtime proxy only accepts the exact websocket path", async () => {
   } finally {
     await servers.close();
   }
+});
+
+test("expandLocalDevOrigins adds active LAN IP origins only for local dev configs", () => {
+  const interfaces = {
+    WiFi: [{ family: "IPv4", internal: false, address: "192.168.1.5" }],
+  };
+  const localExpanded = expandLocalDevOrigins(
+    "http://localhost:5173,http://localhost:8081",
+    8787,
+    interfaces,
+  ).split(",");
+  assert.ok(localExpanded.includes("http://192.168.1.5:5173"));
+  assert.ok(localExpanded.includes("http://192.168.1.5:8787"));
+  assert.ok(localExpanded.includes("http://127.0.0.1:5173"));
+  assert.equal(
+    expandLocalDevOrigins("https://app.example.test", 8787, interfaces),
+    "https://app.example.test",
+  );
 });
